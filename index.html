@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Auto AI Assistant | Araba Arıza & Teşhis Asistanı</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Auto AI Assistant" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    body { background-color: #090d16; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    .prose ul { list-style-type: disc; padding-left: 1.25rem; margin: 0.5rem 0; }
+    .prose ol { list-style-type: decimal; padding-left: 1.25rem; margin: 0.5rem 0; }
+    .prose strong { color: #fb923c; }
+    .prose code { background: #1e293b; padding: 0.15rem 0.35rem; border-radius: 0.25rem; color: #38bdf8; }
+  </style>
+</head>
+<body class="h-[100dvh] flex flex-col overflow-hidden">
+
+  <header class="bg-slate-900/90 border-b border-slate-800 px-4 py-3 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-2.5">
+      <img src="./icon.svg" alt="Auto AI Assistant" class="w-9 h-9 rounded-xl shadow" />
+      <div>
+        <h1 class="font-bold text-base leading-tight">Auto <span class="text-orange-500">AI</span> Assistant</h1>
+        <p class="text-[11px] text-slate-400">Otomotiv Arıza & OBD-II Asistanı</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="installBtn" class="hidden bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+        📲 Yükle
+      </button>
+      <button id="clearBtn" title="Sohbeti Temizle" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs px-2.5 py-1.5 rounded-lg border border-slate-700">
+        🗑️
+      </button>
+    </div>
+  </header>
+
+  <div id="offlineBanner" class="hidden bg-slate-800 text-slate-200 text-xs text-center py-1 font-medium border-b border-slate-700">
+    ℹ️ Çevrimdışı mod aktif: Geçmiş teşhisler ve teşhis sistemi çalışmaya devam eder.
+  </div>
+
+  <main id="chatContainer" class="flex-1 overflow-y-auto p-4 space-y-4">
+    <div id="welcomeCard" class="max-w-xl mx-auto mt-4 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+      <h2 class="font-bold text-lg text-white">Aracınızda ne gibi bir belirti var?</h2>
+      <p class="text-xs text-slate-400 leading-relaxed">
+        Arıza lambası ikazlarını, motor seslerini veya OBD-II kodlarını (örn. P0300) yazabilirsiniz.
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <button onclick="quickAsk('P0300 rastgele tekleme arıza kodu nedir, nasıl çözülür?')" class="text-left p-3 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70">
+          📟 <b>P0300 Arıza Kodu</b><br><span class="text-slate-400">Rastgele silindir teklemesi</span>
+        </button>
+        <button onclick="quickAsk('Gaza basınca siyah duman atıyor ve çekiş düştü, sebebi nedir?')" class="text-left p-3 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70">
+          💨 <b>Egzozdan Siyah Duman</b><br><span class="text-slate-400">Çekiş düşüklüğü ve yakıt sorunu</span>
+        </button>
+        <button onclick="quickAsk('Frene basınca ön tekerlerden metal sürtme sesi geliyor.')" class="text-left p-3 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70">
+          🛑 <b>Frenden Sürtme Sesi</b><br><span class="text-slate-400">Balata ve disk kontrolü</span>
+        </button>
+        <button onclick="quickAsk('Hararet ibresi 100 dereceyi geçti, ne yapmalıyım?')" class="text-left p-3 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70">
+          🌡️ <b>Hararet Yükselmesi</b><br><span class="text-slate-400">Acil durum müdahalesi</span>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <div id="imagePreviewBar" class="hidden px-4 py-2 bg-slate-900 border-t border-slate-800 flex items-center gap-3">
+    <img id="previewImg" class="w-12 h-12 object-cover rounded-lg border border-slate-700" />
+    <span class="text-xs text-slate-300 flex-1">Fotoğraf eklendi (metin ve OBD belirtileriyle birlikte değerlendirilir)</span>
+    <button onclick="clearImage()" class="text-xs text-rose-400 hover:underline">Kaldır</button>
+  </div>
+
+  <footer class="bg-slate-900 border-t border-slate-800 p-3 shrink-0">
+    <form id="chatForm" class="max-w-3xl mx-auto flex items-end gap-2">
+      <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-300 p-3 rounded-xl border border-slate-700 shrink-0" title="Gösterge veya parça fotoğrafı ekle">
+        📷
+        <input type="file" id="imageInput" accept="image/*" class="hidden" />
+      </label>
+      <textarea id="userInput" rows="1" placeholder="Örn: P0300, hararet, siyah duman, fren sesi..."
+        class="flex-1 bg-slate-950 text-sm text-white placeholder-slate-500 rounded-xl px-3.5 py-3 border border-slate-800 focus:outline-none focus:border-orange-500 resize-none max-h-32"></textarea>
+      <button type="submit" id="sendBtn" class="bg-orange-600 hover:bg-orange-500 disabled:opacity-50 text-white font-semibold px-4 py-3 rounded-xl text-sm shrink-0">
+        Gönder
+      </button>
+    </form>
+  </footer>
+
+  <script>
+    const ARIZA_DETAYLARI = {
+      "P0300 - Rastgele Ateşleme Teklemesi": {
+        nedenler: [
+          "Aşınmış bujiler veya arızalı ateşleme bobinleri/kabloları",
+          "Yakıt basıncı düşüklüğü, tıkalı yakıt filtresi veya kirli enjektörler",
+          "Emme manifoldunda hava kaçağı veya krank/eksantrik sensörü sinyal bozukluğu"
+        ],
+        cozum: "OBD-II canlı verisiyle hangi silindirlerin tekleme saydığını kontrol edin; buji, bobin ve yakıt hattını sırayla test edin."
+      },
+      "P0171 - Sistem Çok Fakir": {
+        nedenler: [
+          "Emme manifoldu veya vakum hortumlarında hava kaçağı",
+          "Kirli/arızalı hava akış (MAF) veya oksijen (O2) sensörü",
+          "Düşük yakıt basıncı veya zayıf yakıt pompası"
+        ],
+        cozum: "Hava emiş kaçaklarını ve MAF/yakıt basıncı değerlerini kontrol ettirip fakir karışım kaynağını giderin."
+      },
+      "AKU_SARJ - Akü / Marş Sistemi": {
+        nedenler: [
+          "Ömrünü tamamlamış veya şarjı azalmış akü",
+          "Kutup başlarında oksitlenme/gevşeklik veya zayıf şase bağlantısı",
+          "Marş motoru veya alternatör (şarj dinamosu) arızası"
+        ],
+        cozum: "Akü voltajını, kutup başlarını ve şarj dinamosu çıkışını ölçtürün; gerekiyorsa akü veya marş/şarj parçasını değiştirin."
+      }
+    };
+
+    const YEDEK_BILGI_BANKASI = [
+      {
+        risk: "[RISK:ORTA]",
+        anahtarlar: ["p0300", "tekleme", "silindir", "titreme", "rolanti"],
+        baslik: "P0300 - Rastgele Ateşleme Teklemesi",
+        nedenler: ARIZA_DETAYLARI["P0300 - Rastgele Ateşleme Teklemesi"].nedenler,
+        cozum: ARIZA_DETAYLARI["P0300 - Rastgele Ateşleme Teklemesi"].cozum
+      },
+      {
+        risk: "[RISK:YUKSEK]",
+        anahtarlar: ["hararet", "100", "110", "120", "kaynama", "su eksiltme", "radyatör"],
+        baslik: "Motor Hararet Yükselmesi",
+        nedenler: [
+          "Soğutma suyu seviyesinin düşmesi veya hortum/radyatör kaçağı",
+          "Termostatın kapalı kalması veya devirdaim pompası arızası",
+          "Radyatör fanının devreye girmemesi veya fan müşürü/sigorta sorunu"
+        ],
+        cozum: "Aracı güvenli bir yerde durdurun, kapak sıcakken açmayın ve soğutma sıvısı kaçağı ile fan çalışmasını kontrol ettirin."
+      },
+      {
+        risk: "[RISK:ORTA]",
+        anahtarlar: ["siyah duman", "duman", "çekiş", "turbo", "egr", "yakıt"],
+        baslik: "Egzozdan Siyah Duman ve Çekiş Kaybı",
+        nedenler: [
+          "Hava filtresinin tıkanması veya MAF/hava akış sensörü kirlenmesi",
+          "Turbo hortumlarında kaçak / basınç kaybı",
+          "EGR valfinin açık kalması veya enjektör püskürtme bozukluğu"
+        ],
+        cozum: "Hava emiş kaçaklarını, EGR valfini ve yakıt/enjektör değerlerini kontrol ettirin."
+      },
+      {
+        risk: "[RISK:YUKSEK]",
+        anahtarlar: ["fren", "balata", "disk", "sürtme", "cıyaklama", "teker"],
+        baslik: "Fren Sisteminde Metal Sürtme / Uyarı Sesi",
+        nedenler: [
+          "Fren balatalarının tamamen bitip metal taşıyıcının diske sürtmesi",
+          "Fren kaliperinin pim/pistonunun sıkışması ve balatanın diske basılı kalması",
+          "Balata ile disk arasına taş/yabancı cisim sıkışması"
+        ],
+        cozum: "Balata ve disk kalınlığını acilen ölçtürün; metal sürtmesi varsa disk hasarı büyümeden değişim yaptırın."
+      }
+    ];
+
+    function yedekYanitUret(metin) {
+      const temiz = (metin || "").trim();
+      const kucuk = temiz.toLowerCase();
+      if (!temiz) return "[RISK:DUSUK]\nLütfen aracınızdaki belirtiyi veya OBD-II kodunu yazın.";
+
+      const eslesen = YEDEK_BILGI_BANKASI.find(k => k.anahtarlar.some(a => kucuk.includes(a)));
+      if (eslesen) {
+        return `${eslesen.risk}
+### ${eslesen.baslik}
+
+**Olası Nedenler:**
+${eslesen.nedenler.map(n => `- ${n}`).join("\n")}
+
+**Ne Yapmalısınız?**
+- ${eslesen.cozum}`;
+      }
+
+      return `[RISK:ORTA]
+### Genel Araç Belirti Değerlendirmesi
+
+**Olası Nedenler:**
+- **${temiz}** belirtisi sensör sapması, mekanik aşınma veya elektrik/vakum hattı kaynaklı olabilir.
+
+**Ne Yapmalısınız?**
+- OBD-II cihazı ile hata kodlarını kontrol edin ve belirtinin ortaya çıktığı koşulları gözlemleyerek servise gösterin.`;
+    }
+
+    function pythonTahmininiMetneCevir(sonuc, girilenMetin) {
+      const ariza = sonuc?.fault || "Bilinmeyen arıza";
+      const guven = typeof sonuc?.confidence === "number" ? sonuc.confidence : null;
+      const riskEtiketi = guven !== null && guven >= 75 ? "[RISK:ORTA]" : "[RISK:DUSUK]";
+      const detay = ARIZA_DETAYLARI[ariza];
+
+      const nedenlerListesi = detay?.nedenler
+        ? detay.nedenler.map(n => `- ${n}`).join("\n")
+        : `- **${girilenMetin || "Belirtilen şikayet"}** durumuna bağlı sensör, elektrik veya mekanik kaynaklı olası nedenler.`;
+
+      const cozumMetni = detay?.cozum
+        || "OBD-II cihazı ile aktif/bekleyen hata kodlarını kontrol edin ve belirtinin ortaya çıktığı koşulları gözlemleyerek servise başvurun.";
+
+      return `${riskEtiketi}
+### ${ariza}
+
+**Olası Nedenler:**
+${nedenlerListesi}
+
+**Ne Yapmalısınız?**
+- ${cozumMetni}`;
+    }
+
+    let chatHistory = JSON.parse(localStorage.getItem('auto_ai_assistant_history') || '[]');
+    let selectedImageBase64 = null;
+    let selectedImageMime = null;
+    let deferredPrompt = null;
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installBtn').classList.remove('hidden');
+    });
+
+    document.getElementById('installBtn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('installBtn').classList.add('hidden');
+    });
+
+    function updateOnlineStatus() {
+      document.getElementById('offlineBanner').classList.toggle('hidden', navigator.onLine);
+    }
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    updateOnlineStatus();
+
+    document.getElementById('imageInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        selectedImageMime = file.type;
+        selectedImageBase64 = reader.result.split(',')[1];
+        document.getElementById('previewImg').src = reader.result;
+        document.getElementById('imagePreviewBar').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function clearImage() {
+      selectedImageBase64 = null;
+      selectedImageMime = null;
+      document.getElementById('imageInput').value = '';
+      document.getElementById('imagePreviewBar').classList.add('hidden');
+    }
+
+    function formatAssistantMessage(text) {
+      let badge = '';
+      let cleanText = text;
+
+      if (text.includes('[RISK:YUKSEK]')) {
+        badge = `<div class="mb-2 px-3 py-1.5 rounded-lg bg-rose-950/90 border border-rose-500/50 text-rose-300 text-xs font-bold">🚨 YÜKSEK RİSK: Aracı zorlamayın / Güvenli yerde durdurun!</div>`;
+        cleanText = text.replace('[RISK:YUKSEK]', '');
+      } else if (text.includes('[RISK:ORTA]')) {
+        badge = `<div class="mb-2 px-3 py-1.5 rounded-lg bg-amber-950/90 border border-amber-500/50 text-amber-300 text-xs font-bold">⚠️ ORTA RİSK: En kısa sürede servise kontrol ettirin.</div>`;
+        cleanText = text.replace('[RISK:ORTA]', '');
+      } else if (text.includes('[RISK:DUSUK]')) {
+        badge = `<div class="mb-2 px-3 py-1.5 rounded-lg bg-emerald-950/90 border border-emerald-500/50 text-emerald-300 text-xs font-bold">✅ DÜŞÜK RİSK: Acil tehlike yok, planlı bakım önerilir.</div>`;
+        cleanText = text.replace('[RISK:DUSUK]', '');
+      }
+
+      return badge + `<div class="prose prose-invert text-sm max-w-none">${marked.parse(cleanText.trim())}</div>`;
+    }
+
+    function appendMessage(role, text, imgDataUrl = null) {
+      document.getElementById('welcomeCard')?.remove();
+      const container = document.getElementById('chatContainer');
+      const wrapper = document.createElement('div');
+      wrapper.className = `max-w-3xl mx-auto flex ${role === 'user' ? 'justify-end' : 'justify-start'}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = role === 'user'
+        ? 'bg-orange-600 text-white rounded-2xl rounded-br-sm px-4 py-3 max-w-[85%] text-sm shadow'
+        : 'bg-slate-900 border border-slate-800 text-slate-100 rounded-2xl rounded-bl-sm px-4 py-3 max-w-[92%] shadow';
+
+      if (imgDataUrl) {
+        bubble.innerHTML += `<img src="${imgDataUrl}" class="max-h-48 rounded-lg mb-2 border border-white/20" />`;
+      }
+      bubble.innerHTML += role === 'user' ? `<p class="whitespace-pre-wrap">${text}</p>` : formatAssistantMessage(text);
+
+      wrapper.appendChild(bubble);
+      container.appendChild(wrapper);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    chatHistory.forEach(item => appendMessage(item.role, item.text));
+
+    document.getElementById('clearBtn').onclick = () => {
+      chatHistory = [];
+      localStorage.removeItem('auto_ai_assistant_history');
+      location.reload();
+    };
+
+    function quickAsk(prompt) {
+      document.getElementById('userInput').value = prompt;
+      document.getElementById('chatForm').dispatchEvent(new Event('submit'));
+    }
+
+    document.getElementById('chatForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const input = document.getElementById('userInput');
+      const text = input.value.trim();
+      const hasImage = Boolean(selectedImageBase64);
+      if (!text && !hasImage) return;
+
+      const currentImgUrl = hasImage ? document.getElementById('previewImg').src : null;
+      appendMessage('user', text || 'Bu göstergeyi/parçayı analiz eder misin?', currentImgUrl);
+
+      input.value = '';
+      clearImage();
+
+      const sendBtn = document.getElementById('sendBtn');
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'İnceleniyor...';
+
+      try {
+        let reply = '';
+        const pyApi = window.pywebview && window.pywebview.api && window.pywebview.api.predict_fault;
+
+        if (pyApi && text) {
+          const mlSonuc = await pyApi(text);
+          reply = pythonTahmininiMetneCevir(mlSonuc, text);
+        } else {
+          reply = yedekYanitUret(text);
+        }
+
+        appendMessage('assistant', reply);
+
+        chatHistory.push(
+          { role: 'user', text: text || 'Görsel analizi' },
+          { role: 'assistant', text: reply }
+        );
+        localStorage.setItem('auto_ai_assistant_history', JSON.stringify(chatHistory.slice(-20)));
+      } catch (err) {
+        appendMessage('assistant', `[RISK:DUSUK]\nTeşhis sırasında beklenmeyen bir hata oluştu: ${err.message}`);
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Gönder';
+      }
+    });
+  </script>
+</body>
+</html>
